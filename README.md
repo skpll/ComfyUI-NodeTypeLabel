@@ -1,8 +1,10 @@
 # ComfyUI-NodeTypeLabel
 
+[中文版说明](#中文版说明)
+
 A tiny, front-end-only ComfyUI extension that shows the **original node type** (`type` / `class_type`) of a node, even after its title has been renamed.
 
-Renaming nodes is convenient, but once a title like “Sampler” or “总加载器” replaces the original name, it is hard to tell which node class is actually used. This extension surfaces the raw type without touching your workflow data.
+Renaming nodes is convenient, but once a custom title such as “Sampler” or “Loader” replaces the original name, it is hard to tell which node type is actually used. This extension surfaces the raw type without touching your workflow data.
 
 ---
 
@@ -11,17 +13,17 @@ Renaming nodes is convenient, but once a title like “Sampler” or “总加�
 ### Features
 
 - **Type label on renamed nodes (Canvas nodes)** — a small dark badge above the title bar shows the raw type (e.g. `sum_load_adv`, `KSampler`).
-- **Node type in the context menu (Canvas & Vue nodes)** — the first item of the node context menu is `节点类型: <type>` (Node type), followed by a separator. Click it to copy the type to the clipboard.
-- **Read-only** — never changes `node.title`, never mutates the graph, and does not mark the workflow tab as dirty.
+- **Node type in the context menu (Canvas and Nodes 2.0)** — the first item in the node context menu shows the node type (e.g. `sum_load_adv`), followed by a separator. Click it to copy the type to the clipboard.
+- **Read-only** — never changes `node.title`, never mutates the graph, and does not mark the workflow as modified.
 - **No backend nodes** — nothing is added to the node library and nothing runs during prompt execution.
 - **Subgraph aware** — subgraph instances whose `type` is a UUID fall back to `comfyClass` or `Subgraph`.
-- **Play well with others** — menu item is inserted at instance level so it stays above prototype-level menu items such as Apt_Preset's “在线PS”; the label automatically moves up 20 px when Apt_Preset's execution-time badge is present.
+- **Friendly to other extensions** — the menu item is inserted at instance level so it stays at the top even when other extensions add prototype-level menu items; the label moves up 20 px when the Apt_Preset execution-time badge is present.
 
 ### Compatibility
 
 - Tested with **ComfyUI 0.49.3** and **frontend 1.61.21**.
-- **Canvas nodes**: title label + context menu item.
-- **Vue nodes / Nodes 2.0**: context menu item only. Vue nodes are DOM-rendered and do not call `onDrawForeground`, so the canvas title label is intentionally skipped.
+- **Canvas nodes**: title label and context menu item.
+- **Nodes 2.0 (Vue nodes)**: context menu item only. Nodes 2.0 uses DOM rendering and does not call `onDrawForeground`, so the canvas title label is not shown.
 - The extension only uses standard litegraph extension hooks (`onDrawForeground`, `getExtraMenuOptions`, `nodeCreated`, `loadedGraphNode`).
 
 ### Installation
@@ -40,14 +42,14 @@ No Python dependencies, no model files, no configuration files.
 
 ### Usage
 
-- **Canvas mode**: renamed nodes show a small badge above the title bar with the raw type. Nodes that were never renamed are skipped to keep the canvas clean.
-- **Any mode (including Vue nodes)**: right-click a node. The first menu item is `节点类型: <type>`, followed by a separator. Click it to copy the type (same string as `type` in workflow JSON or `class_type` in API format).
-- To switch between Canvas and Vue nodes: open the ComfyUI menu and toggle **Nodes 2.0**, or change `Comfy.VueNodes.Enabled` in Settings.
+- **Canvas mode**: renamed nodes show a small badge above the title bar with the raw node type. Nodes that were never renamed are skipped to keep the canvas clean.
+- **Any mode (including Nodes 2.0)**: right-click a node. The first item in the context menu shows the node type, followed by a separator. Click it to copy the type name (the same string as `type` in workflow JSON or `class_type` in API format).
+- To switch between Canvas and Nodes 2.0: open the ComfyUI menu and toggle **Nodes 2.0**, or change `Comfy.VueNodes.Enabled` in Settings.
 
 ### How it works
 
 1. `beforeRegisterNodeDef` wraps `onDrawForeground` on every node-type prototype. On each redraw, the wrapper checks `node.title && node.title !== node.type`; only renamed nodes get the badge drawn above the title bar.
-2. `nodeCreated` / `loadedGraphNode` wrap `getExtraMenuOptions` on each node instance. Doing this at instance level means it runs after all prototype-level menu plugins and can reliably `unshift` `节点类型: <type>` plus a `null` separator into the caller's `options` array.
+2. `nodeCreated` / `loadedGraphNode` wrap `getExtraMenuOptions` on each node instance. Instance-level wrapping runs after prototype-level menu plugins, so the node type item and a `null` separator can be reliably `unshift`ed into the caller's `options` array.
 3. The type is resolved by `getRawType(node)`: `node.type` normally, or `comfyClass` / `"Subgraph"` when `node.type` is a UUID.
 4. Everything is read-only: no `node.title` writes, no graph mutations, no `ChangeTracker` events.
 
@@ -60,28 +62,25 @@ Edit `web/node_type_label.js` and hard-refresh the browser page:
 | Show labels on all nodes (not only renamed ones) | Make `shouldShow()` return `true` |
 | Move the label | Adjust `const y = -H - height - 3 ...` in `drawTypeLabel()` |
 | Change color / font / height | Edit `font`, `height`, `rgba(16, 16, 16, 0.78)`, `#d9d9d9` |
-| Change menu wording | Edit ``content: `节点类型: ${type}` `` in `wrapNodeMenu()` |
+| Change menu wording | Edit the `content` string in `wrapNodeMenu()` |
 | Remove the menu item | Delete the `wrapNodeMenu` calls in `nodeCreated` / `loadedGraphNode` |
 
 ### Limitations
 
-- The canvas title label is not available in Vue nodes mode; use the context menu there.
+- The canvas title label is not available in Nodes 2.0 mode; use the context menu there.
 - The label is drawn outside the node bounding box, so it may be covered by a node directly above it or overlap other custom badges (the Apt_Preset execution-time badge is handled explicitly).
-- Menu order depends on the host frontend's menu implementation; if another plugin completely replaces the node context menu, the menu item may not appear (the canvas label still works).
+- Menu order depends on the host frontend's menu implementation; if another extension completely replaces the node context menu, the menu item may not appear (the canvas label still works).
 
 ### FAQ
 
 **The title label does not show up.**
-Check that you are in Canvas node mode (disable Nodes 2.0), the node was actually renamed, and the page was hard-refreshed (Ctrl+F5). In Vue nodes mode use the context menu instead.
+Check that you are in Canvas node mode (disable Nodes 2.0), the node was actually renamed, and the page was hard-refreshed (Ctrl+F5). In Nodes 2.0 mode use the context menu instead.
 
-**Does it modify my workflow or mark the tab as modified?**
+**Does it modify my workflow or mark it as modified?**
 No. It only reads node data and draws on the canvas; nothing is written to the workflow JSON.
 
-**Is `节点类型: xxx` the same as the JSON `type`?**
+**Is the node type shown in the context menu the same as the JSON `type`?**
 Yes. It matches `"type"` in workflow JSON and `"class_type"` in API-format exports.
-
-**Why is “在线PS” below the type item?**
-“在线PS” comes from `ComfyUI-Apt_Preset` (`web/photo-editor2.js`), which inserts it at prototype level. This extension wraps the menu at node-instance level so its item is placed above it.
 
 ### License
 
@@ -89,7 +88,9 @@ Yes. It matches `"type"` in workflow JSON and `"class_type"` in API-format expor
 
 ---
 
-## 中文
+## 中文版说明
+
+[英文版说明](#english)
 
 一个很小的**纯前端** ComfyUI 扩展：节点改过标题后，仍然能快速看到它真正的节点类型（`type` / `class_type`）。
 
@@ -102,7 +103,7 @@ Yes. It matches `"type"` in workflow JSON and `"class_type"` in API-format expor
 - **只读显示**：不修改 `node.title`、不改 `graph`，不会让工作流页签变脏。
 - **不提供后端节点**：不会出现在节点库，也不参与执行。
 - **兼容子图**：子图节点的 `type` 是 UUID 时回退显示 `comfyClass` 或 `Subgraph`。
-- **与其他插件兼容**：菜单项在节点实例层包装，会排在 Apt_Preset 的“在线PS”等原型层菜单项上面；检测到 Apt_Preset 的执行时间徽章时标签自动上移 20px。
+- **与其他插件兼容**：菜单项在节点实例层包装，能排在原型层菜单项上面；检测到 Apt_Preset 的执行时间徽章时标签自动上移 20px。
 
 ### 兼容性
 
@@ -166,9 +167,6 @@ Yes. It matches `"type"` in workflow JSON and `"class_type"` in API-format expor
 
 **`节点类型: xxx` 和 JSON 里的 `type` 一样吗？**
 一样，对应工作流 JSON 的 `"type"` 和 API 格式的 `"class_type"`。
-
-**为什么“在线PS”在节点类型下面？**
-“在线PS”来自 `ComfyUI-Apt_Preset` 的 `web/photo-editor2.js`，它在原型层插入菜单。本扩展在节点实例层包装菜单，所以 `节点类型` 会排在它上面。
 
 ### 许可
 
